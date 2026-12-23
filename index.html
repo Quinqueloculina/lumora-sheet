@@ -100,7 +100,7 @@ async function initOBR(){
       OBR.broadcast.onMessage(CH,ev=>addLog(ev.data,true));
       try{playerId=await OBR.player.getId()}catch(e){}
       OBR.broadcast.onMessage(SRC+'/roll-result',ev=>dpResult(ev.data));
-      OBR.broadcast.onMessage(SRC+'/roll-error',ev=>{const p=dpPending[ev.data&&ev.data.rollId];if(p){delete dpPending[ev.data.rollId];localRoll(p)}});
+      OBR.broadcast.onMessage(SRC+'/roll-error',ev=>{console.log('[lumora] dice+ error',JSON.stringify(ev.data));const id=ev.data&&ev.data.rollId;const p=dpPending[id];if(p){delete dpPending[id];toast('Dice+ could not roll that, rolled here instead');localRoll(p)}});
       OBR.broadcast.onMessage('dice-plus/isReady',ev=>{const d=ev.data||{};if(d.ready&&d.requestId===dpReqId){dicePlus=true;if(tab==='log'||tab==='data')render()}});
       checkDicePlus();
       toast('Connected to Owlbear room');
@@ -191,9 +191,9 @@ function dpRoll(notation,label,extra){
   const rollId='lum-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
   dpPending[rollId]={notation,label,extra};
   OBR.broadcast.sendMessage('dice-plus/roll-request',{rollId,playerId,playerName,rollTarget:'everyone',diceNotation:notation,showResults:true,timestamp:Date.now(),source:SRC,rollAs:(S.name||'').slice(0,40)||undefined},{destination:'ALL'}).catch(()=>{delete dpPending[rollId];localRoll({notation,label,extra})});
-  setTimeout(()=>{if(dpPending[rollId]){const p=dpPending[rollId];delete dpPending[rollId];toast('Dice+ did not answer, rolled here instead');localRoll(p)}},8000);
+  setTimeout(()=>{if(dpPending[rollId]&&!dpPending[rollId].warned){dpPending[rollId].warned=1;toast('Waiting for Dice+… check its result panel')}},30000);
 }
-function dpResult(d){if(!d||!dpPending[d.rollId])return;const p=dpPending[d.rollId];delete dpPending[d.rollId];const r=d.result||{};const m={label:p.label,total:r.totalValue??'',detail:`${p.notation}${r.rollSummary?' → '+r.rollSummary:''}${p.extra?' · '+p.extra:''} · 3D dice`,who:S.name||'Unnamed',player:playerName,ts:Date.now()};addLog(m,false);toast(`${p.label}: ${m.total}`)}
+function dpResult(d){const id=d&&(d.rollId||(d.result&&d.result.rollId));try{console.log('[lumora] dice+ result',JSON.stringify(d).slice(0,300))}catch(e){}if(!id||!dpPending[id])return;d.rollId=id;const p=dpPending[d.rollId];delete dpPending[d.rollId];const r=d.result||{};const m={label:p.label,total:r.totalValue??'',detail:`${p.notation}${r.rollSummary?' → '+r.rollSummary:''}${p.extra?' · '+p.extra:''} · 3D dice`,who:S.name||'Unnamed',player:playerName,ts:Date.now()};addLog(m,false);toast(`${p.label}: ${m.total}`)}
 function say(label,detail){emit({label,total:'',detail})}
 function emit(r){
   const msg={...r,who:S.name||'Unnamed',player:playerName,ts:Date.now()};
@@ -263,7 +263,7 @@ function vData(){
   <p class="muted">Your character is saved in this browser. Export a backup before switching devices or clearing browser data.</p>
   <div class="row"><button class="btn gold" id="exp">Export JSON</button><button class="btn" id="copyjson">Copy JSON</button><label class="btn">Import JSON<input type="file" id="imp" accept="application/json" class="hide"></label><button class="btn red" id="reset">New character</button></div></section>
   <section class="card"><h3>Dice</h3><label class="li"><input type="checkbox" class="chk" id="use3d" ${S.use3d!==false?'checked':''}><span class="nm">Roll with Dice+ 3D dice when it is installed in the room</span></label><p class="muted">${!(OBR&&obrReady)?'Open this sheet inside Owlbear to use 3D dice.':dicePlus?'Dice+ found: rolls use 3D dice.':'Dice+ not found in this room. Install Dice+ from the Owlbear extension store, then reopen this sheet.'}</p><button class="btn sm" id="recheck">Check again</button></section>
-  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.2 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
+  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.2.1 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
 }
 
 /* ----- Twisted Shape ----- */
