@@ -6,8 +6,8 @@
   "description": "Character sheet for the Lumora homebrew setting, with rolls shared to the room.",
   "action": {
     "title": "Lumora Sheet",
-    "icon": "/icon.svg",
-    "popover": "/index.html",
+    "icon": "icon.svg",
+    "popover": "index.html",
     "width": 440,
     "height": 720
   }
