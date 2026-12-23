@@ -85,7 +85,9 @@ textarea{min-height:70px;resize:vertical}
 
 <script type="module">
 /* ---------- Owlbear Rodeo bridge (optional) ---------- */
-let OBR=null, obrReady=false, playerName='';
+let OBR=null, obrReady=false, playerName='', playerId='', dicePlus=false, dpReqId='';
+const SRC='lumora.sheet';const dpPending={};
+function checkDicePlus(){dpReqId='lumora-'+Date.now();OBR.broadcast.sendMessage('dice-plus/isReady',{requestId:dpReqId,timestamp:Date.now()},{destination:'ALL'}).catch(()=>{})}
 const CH='lumora.sheet/roll';
 async function initOBR(){
   try{
@@ -96,6 +98,11 @@ async function initOBR(){
       obrReady=true;
       try{playerName=await OBR.player.getName()}catch(e){}
       OBR.broadcast.onMessage(CH,ev=>addLog(ev.data,true));
+      try{playerId=await OBR.player.getId()}catch(e){}
+      OBR.broadcast.onMessage(SRC+'/roll-result',ev=>dpResult(ev.data));
+      OBR.broadcast.onMessage(SRC+'/roll-error',ev=>{const p=dpPending[ev.data&&ev.data.rollId];if(p){delete dpPending[ev.data.rollId];localRoll(p)}});
+      OBR.broadcast.onMessage('dice-plus/isReady',ev=>{const d=ev.data||{};if(d.ready&&d.requestId===dpReqId){dicePlus=true;if(tab==='log'||tab==='data')render()}});
+      checkDicePlus();
       toast('Connected to Owlbear room');
     });
   }catch(e){OBR=null}
@@ -164,8 +171,11 @@ function rollExpr(expr){
   }
   return {total,detail:parts.join(' ')};
 }
+function useDP(){return OBR&&obrReady&&dicePlus&&S.use3d!==false}
 function d20(bonus,label,extra=''){
   const mode=$('#rollmode').value;
+  const note=(mode==='adv'?'2d20kh1':mode==='dis'?'2d20kl1':'1d20')+(bonus?sg(bonus):'');
+  if(useDP())return dpRoll(note,label,extra);
   const a=1+Math.floor(Math.random()*20),b=1+Math.floor(Math.random()*20);
   let k=a,det=`d20 [${a}]`;
   if(mode==='adv'){k=Math.max(a,b);det=`2d20kh [${a},${b}]`}
@@ -175,7 +185,15 @@ function d20(bonus,label,extra=''){
   emit({label,total:tot,detail:`${det} ${sg(bonus)}${crit}${extra?' · '+extra:''}`});
   return k;
 }
-function dmg(expr,label,note=''){const r=rollExpr(expr);emit({label,total:r.total,detail:`${expr} → ${r.detail}${note?' · '+note:''}`});return r.total}
+function dmg(expr,label,note=''){if(useDP())return dpRoll(expr,label,note);const r=rollExpr(expr);emit({label,total:r.total,detail:`${expr} → ${r.detail}${note?' · '+note:''}`});return r.total}
+function localRoll(p){if(/d20/.test(p.notation)&&!/^\d+d(?!20)/.test(p.notation)){const r=rollExpr(p.notation.replace(/^2d20k[hl]1/,'1d20'));emit({label:p.label,total:r.total,detail:p.notation+' → '+r.detail})}else{const r=rollExpr(p.notation);emit({label:p.label,total:r.total,detail:p.notation+' → '+r.detail+(p.extra?' · '+p.extra:'')})}}
+function dpRoll(notation,label,extra){
+  const rollId='lum-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+  dpPending[rollId]={notation,label,extra};
+  OBR.broadcast.sendMessage('dice-plus/roll-request',{rollId,playerId,playerName,rollTarget:'everyone',diceNotation:notation,showResults:true,timestamp:Date.now(),source:SRC,rollAs:(S.name||'').slice(0,40)||undefined},{destination:'ALL'}).catch(()=>{delete dpPending[rollId];localRoll({notation,label,extra})});
+  setTimeout(()=>{if(dpPending[rollId]){const p=dpPending[rollId];delete dpPending[rollId];toast('Dice+ did not answer, rolled here instead');localRoll(p)}},8000);
+}
+function dpResult(d){if(!d||!dpPending[d.rollId])return;const p=dpPending[d.rollId];delete dpPending[d.rollId];const r=d.result||{};const m={label:p.label,total:r.totalValue??'',detail:`${p.notation}${r.rollSummary?' → '+r.rollSummary:''}${p.extra?' · '+p.extra:''} · 3D dice`,who:S.name||'Unnamed',player:playerName,ts:Date.now()};addLog(m,false);toast(`${p.label}: ${m.total}`)}
 function say(label,detail){emit({label,total:'',detail})}
 function emit(r){
   const msg={...r,who:S.name||'Unnamed',player:playerName,ts:Date.now()};
@@ -236,7 +254,7 @@ function vAtt(){
 
 function vLog(){
   return `<section class="card"><h3>Roll log <button class="btn sm" id="clrlog">Clear</button></h3>
-  <p class="muted">${OBR&&obrReady?'Connected to Owlbear: rolls are shared with everyone in the room.':'Not inside Owlbear: rolls stay on this device.'}</p>
+  <p class="muted">${OBR&&obrReady?'Connected to Owlbear: rolls are shared with everyone in the room.'+(dicePlus&&S.use3d!==false?' 3D dice via Dice+.':''):'Not inside Owlbear: rolls stay on this device.'}</p>
   <div id="log">${S.log.map(m=>`<div class="roll"><div class="who">${esc(m.who)}${m.player?' ('+esc(m.player)+')':''} · ${new Date(m.ts).toLocaleTimeString()}</div><b>${esc(m.label)}${m.total!==''?': '+esc(m.total):''}</b><div class="muted">${esc(m.detail)}</div></div>`).join('')||'<p class="muted">No rolls yet.</p>'}</div></section>`;
 }
 
@@ -244,7 +262,8 @@ function vData(){
   return `<section class="card"><h3>Backup</h3>
   <p class="muted">Your character is saved in this browser. Export a backup before switching devices or clearing browser data.</p>
   <div class="row"><button class="btn gold" id="exp">Export JSON</button><button class="btn" id="copyjson">Copy JSON</button><label class="btn">Import JSON<input type="file" id="imp" accept="application/json" class="hide"></label><button class="btn red" id="reset">New character</button></div></section>
-  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.1 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
+  <section class="card"><h3>Dice</h3><label class="li"><input type="checkbox" class="chk" id="use3d" ${S.use3d!==false?'checked':''}><span class="nm">Roll with Dice+ 3D dice when it is installed in the room</span></label><p class="muted">${!(OBR&&obrReady)?'Open this sheet inside Owlbear to use 3D dice.':dicePlus?'Dice+ found: rolls use 3D dice.':'Dice+ not found in this room. Install Dice+ from the Owlbear extension store, then reopen this sheet.'}</p><button class="btn sm" id="recheck">Check again</button></section>
+  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.2 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
 }
 
 /* ----- Twisted Shape ----- */
@@ -365,6 +384,7 @@ V.addEventListener('change',e=>{
   else if(d.abo)S.attacks[d.abo].bonus=+t.value||0;
   else if(d.mut){S.ts.muts[d.mut]=t.value}
   else if(t.id==='horror')S.ts.horror=t.checked;
+  else if(t.id==='use3d')S.use3d=t.checked;
   else if(d.known){const k=S.sc.known;if(t.checked){if(k.length>=scKnownMax()){toast(`You know at most ${scKnownMax()} gadgets`);t.checked=false;return}k.push(d.known)}else S.sc.known=k.filter(x=>x!==d.known)}
   else if(d.belt){const b=S.sc.belt;if(t.checked){if(b.length>=scBelt()){toast(`Your belt holds ${scBelt()} gadgets`);t.checked=false;return}b.push(d.belt)}else S.sc.belt=b.filter(x=>x!==d.belt)}
   else if(t.id==='imp'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{S=Object.assign(blank(),JSON.parse(x));toast('Character imported');render()}catch(er){toast('That file is not a Lumora character')}});return}
@@ -384,6 +404,7 @@ V.addEventListener('click',e=>{
     case 'addatk':S.attacks.push({name:'New attack',abil:'str',prof:true,dmg:'1d6',type:'Bludgeoning',bonus:0});break;
     case 'clrlog':S.log=[];break;
     case 'exp':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=(S.name||'character').replace(/[^\w -]/g,'')+'.json';a.click();return}
+    case 'recheck':if(OBR&&obrReady){checkDicePlus();toast('Looking for Dice+…');setTimeout(render,1500)}return;
     case 'copyjson':navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied to clipboard'),()=>toast('Copy was blocked'));return;
     case 'reset':S=blank();toast('New character');break;
     case 'rageOn':{S.barb.rage=true;S.barb.rageUsed++;const n=S.ts.horror?Object.keys(MUT).length:Object.values(S.ts.muts).filter(Boolean).length;say('Rage!',`Resistance to Bludgeoning, Piercing, Slashing · +${rageDmg()} Strength damage`);if(S.sub==='Path of the Twisted Shape'&&n)gainInst(n,`${n} mutation${n>1?'s':''} on activating Rage`);break}
@@ -392,7 +413,7 @@ V.addEventListener('click',e=>{
     case 'instReset':S.ts.inst=0;break;
     case 'sot':{const t=S.ts;if(t.inst>=3){const lost=t.inst;t.inst=0;dmg(`${lost}d10`,'Fracture!',`DC ${8+pb()+mod('con')} Dexterity, half on success · everyone within 10 ft, allies too`)}else toast('No Fracture this turn');break}
     case 'unstable':dmg(`${S.ts.inst}d6`,'Unstable Strikes','Necrotic, first creature you hit this turn');return;
-    case 'spines':dmg(`${S.ts.inst}d${S.ts.inst>=3?8:6}+${mod('con')}`,'Spined Hide','Piercing');return;
+    case 'spines':dmg(`${S.ts.inst}d${S.ts.inst>=3?8:6}${sg(mod('con'))}`,'Spined Hide','Piercing');return;
     case 'srest':S.sc.scrapUsed=Math.max(0,S.sc.scrapUsed-Math.max(0,mod('int')));toast('Short Rest');break;
     case 'lrest':S.sc.scrapUsed=0;S.barb.rageUsed=0;toast('Long Rest');break;
   }
