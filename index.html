@@ -101,8 +101,8 @@ async function initOBR(){
       try{playerId=await OBR.player.getId()}catch(e){}
       OBR.broadcast.onMessage(SRC+'/roll-result',ev=>dpResult(ev.data));
       OBR.broadcast.onMessage(SRC+'/roll-error',ev=>{console.log('[lumora] dice+ error',JSON.stringify(ev.data));const id=ev.data&&ev.data.rollId;const p=dpPending[id];if(p){delete dpPending[id];toast('Dice+ could not roll that, rolled here instead');localRoll(p)}});
-      OBR.broadcast.onMessage('dice-plus/isReady',ev=>{const d=ev.data||{};if(d.ready&&d.requestId===dpReqId){dicePlus=true;if(tab==='log'||tab==='data')render()}});
-      checkDicePlus();
+      OBR.broadcast.onMessage('dice-plus/isReady',ev=>{const d=ev.data||{};if(d.ready&&String(d.requestId||'').startsWith('lumora-')){dicePlus=true;if(tab==='log'||tab==='data')render()}});
+      checkDicePlus();[2000,5000,10000,20000].forEach(ms=>setTimeout(()=>{if(!dicePlus)checkDicePlus()},ms));
       toast('Connected to Owlbear room');
     });
   }catch(e){OBR=null}
@@ -263,7 +263,7 @@ function vData(){
   <p class="muted">Your character is saved in this browser. Export a backup before switching devices or clearing browser data.</p>
   <div class="row"><button class="btn gold" id="exp">Export JSON</button><button class="btn" id="copyjson">Copy JSON</button><label class="btn">Import JSON<input type="file" id="imp" accept="application/json" class="hide"></label><button class="btn red" id="reset">New character</button></div></section>
   <section class="card"><h3>Dice</h3><label class="li"><input type="checkbox" class="chk" id="use3d" ${S.use3d!==false?'checked':''}><span class="nm">Roll with Dice+ 3D dice when it is installed in the room</span></label><p class="muted">${!(OBR&&obrReady)?'Open this sheet inside Owlbear to use 3D dice.':dicePlus?'Dice+ found: rolls use 3D dice.':'Dice+ not found in this room. Install Dice+ from the Owlbear extension store, then reopen this sheet.'}</p><button class="btn sm" id="recheck">Check again</button></section>
-  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.2.1 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
+  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.2.2 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
 }
 
 /* ----- Twisted Shape ----- */
