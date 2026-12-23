@@ -1,13 +1,13 @@
 {
   "name": "Lumora Sheet",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "manifest_version": 1,
   "author": "Every Day Heroes: Lumora",
   "description": "Character sheet for the Lumora homebrew setting, with rolls shared to the room.",
   "action": {
     "title": "Lumora Sheet",
     "icon": "/lumora-sheet/icon.svg",
-    "popover": "/lumora-sheet/index.html?v=0.2.1",
+    "popover": "/lumora-sheet/index.html?v=0.2.2",
     "width": 440,
     "height": 720
   }
