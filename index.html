@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumora Sheet</title>
+<meta name="claude:search" content="A dark, phone-friendly character sheet for a Dungeons and Dragons 2024 homebrew setting. Players track abilities, skills, hit points and attacks, roll dice, and use automated panels for two homebrew subclasses: a mutating barbarian with an Instability meter and a gadget-building artificer with a Scrap tracker. It also runs as an Owlbear Rodeo extension that shares rolls with the room.">
+<style>
+:root{--bg:#1d1a22;--panel:#28232f;--panel2:#322b3b;--line:#463c52;--ink:#efe7f5;--dim:#a99bb8;--gold:#e8c46a;--red:#e2675c;--green:#6fc28b;--blue:#7aa7e8;--r:10px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 10px;display:flex;gap:8px;align-items:center}
+header input{flex:1;min-width:0;background:transparent;border:0;font-size:17px;font-weight:600;color:var(--gold)}
+nav{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:1px solid transparent;border-radius:999px;padding:4px 12px;color:var(--dim);cursor:pointer;white-space:nowrap}
+nav button.on{border-color:var(--gold);color:var(--gold)}
+main{padding:10px;display:grid;gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;gap:8px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
+@media (max-width:380px){.g6{grid-template-columns:repeat(3,1fr)}}
+label.f{display:grid;gap:2px;font-size:11px;color:var(--dim)}
+input.n,select,input.t,textarea{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 7px;width:100%}
+input.n{text-align:center}
+textarea{min-height:70px;resize:vertical}
+.abil{background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:center;padding:6px 2px}
+.abil b{display:block;font-size:11px;color:var(--dim)}
+.abil .mod{font-size:20px;font-weight:700;cursor:pointer;color:var(--gold)}
+.abil input{width:44px;text-align:center;background:transparent;border:0;border-top:1px solid var(--line);margin-top:2px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;text-align:center;padding:6px}
+.stat b{display:block;font-size:11px;color:var(--dim)}
+.stat span{font-size:18px;font-weight:700}
+.list{display:grid;gap:4px}
+.li{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:var(--panel2)}
+.li .nm{flex:1}
+.li .bn{min-width:38px;text-align:right;font-weight:600}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+.btn:hover{border-color:var(--gold)}
+.btn.gold{background:var(--gold);color:#1d1a22;border-color:var(--gold);font-weight:600}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.pip{width:18px;height:18px;border-radius:50%;border:2px solid var(--gold);display:inline-block;cursor:pointer}
+.pip.full{background:var(--gold)}
+.pip.red{border-color:var(--red)}.pip.red.full{background:var(--red)}
+.tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.tag.on{border-color:var(--green);color:var(--green)}
+.tag.warn{border-color:var(--red);color:var(--red)}
+.feat{background:var(--panel2);border-radius:8px;padding:8px;border-left:3px solid var(--line)}
+.feat.on{border-left-color:var(--gold)}
+.feat h4{margin:0 0 4px;font-size:14px;display:flex;justify-content:space-between;gap:6px}
+.feat p{margin:4px 0;color:#d9cfe2;font-size:13px}
+.feat .ov{color:var(--gold)}
+.muted{color:var(--dim);font-size:12px}
+.alert{border:1px solid var(--red);background:#3a2026;border-radius:8px;padding:8px}
+#log{display:grid;gap:4px;max-height:220px;overflow:auto}
+.roll{background:var(--panel2);border-radius:6px;padding:5px 8px;font-size:13px}
+.roll b{color:var(--gold)}
+.roll .who{color:var(--dim);font-size:11px}
+#toast{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--gold);color:#1d1a22;padding:8px 14px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92%;text-align:center}
+#toast.show{opacity:1}
+.chk{width:16px;height:16px;accent-color:var(--gold)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <input id="cname" aria-label="Character name" placeholder="Character name">
+  <select id="rollmode" class="t" style="width:auto" aria-label="Roll mode">
+    <option value="norm">Normal</option><option value="adv">Advantage</option><option value="dis">Disadvantage</option>
+  </select>
+</header>
+<nav id="tabs">
+  <button data-tab="main" class="on">Sheet</button>
+  <button data-tab="sub">Subclass</button>
+  <button data-tab="att">Attacks</button>
+  <button data-tab="log">Rolls</button>
+  <button data-tab="data">Data</button>
+</nav>
+<main id="view"></main>
+<div id="toast"></div>
+
+<script type="module">
+/* ---------- Owlbear Rodeo bridge (optional) ---------- */
+let OBR=null, obrReady=false, playerName='';
+const CH='lumora.sheet/roll';
+async function initOBR(){
+  try{
+    const mod=await import('https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3/+esm');
+    OBR=mod.default||mod.OBR;
+    if(!OBR||!OBR.isAvailable){OBR=null;return}
+    OBR.onReady(async()=>{
+      obrReady=true;
+      try{playerName=await OBR.player.getName()}catch(e){}
+      OBR.broadcast.onMessage(CH,ev=>addLog(ev.data,true));
+      toast('Connected to Owlbear room');
+    });
+  }catch(e){OBR=null}
+}
+initOBR();
+
+/* ---------- Rules data ---------- */
+const AB=['str','dex','con','int','wis','cha'];
+const ABN={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'};
+const SK=[['Acrobatics','dex'],['Animal Handling','wis'],['Arcana','int'],['Athletics','str'],['Deception','cha'],['History','int'],['Insight','wis'],['Intimidation','cha'],['Investigation','int'],['Medicine','wis'],['Nature','int'],['Perception','wis'],['Performance','cha'],['Persuasion','cha'],['Religion','int'],['Sleight of Hand','dex'],['Stealth','dex'],['Survival','wis']];
+const CLASSES={Artificer:{hd:8,saves:['con','int']},Barbarian:{hd:12,saves:['str','con']},Bard:{hd:8,saves:['dex','cha']},Cleric:{hd:8,saves:['wis','cha']},Druid:{hd:8,saves:['int','wis']},Fighter:{hd:10,saves:['str','con']},Monk:{hd:8,saves:['str','dex']},Paladin:{hd:10,saves:['wis','cha']},Ranger:{hd:10,saves:['str','dex']},Rogue:{hd:8,saves:['dex','int']},Sorcerer:{hd:6,saves:['con','cha']},Warlock:{hd:8,saves:['wis','cha']},Wizard:{hd:6,saves:['int','wis']}};
+const SUBCLASSES={Barbarian:['Path of the Twisted Shape'],Artificer:['Scrapper']};
+
+const MUT={
+ 'Grasping Tendril':{slot:'Arms',arm:{die:'1d8',type:'Bludgeoning',reach:10,mastery:'Sap'},text:'One arm becomes a tendril, a melee weapon with which you’re proficient. It has a reach of 10 feet, uses Strength, deals 1d8 Bludgeoning damage, and has the Sap mastery property. A Large or smaller creature it hits has the Grappled condition (escape DC equals your subclass save DC).',ov:''},
+ 'Bone Scythe':{slot:'Arms',arm:{die:'2d6',type:'Slashing',reach:5,mastery:'Graze'},text:'One arm becomes a scythe, a melee weapon with which you’re proficient. It uses Strength, deals 2d6 Slashing damage, and has the Graze mastery property.',ov:''},
+ 'Devouring Maw':{slot:'Head',text:'As a Bonus Action, make a melee attack with your maw. It uses Strength and deals 1d8 plus your Strength modifier Necrotic damage. Once per turn on a hit, choose one: Feed, gaining Temporary Hit Points equal to your Constitution modifier; or Devour, gaining 1 Instability and ending one spell of your choice that is affecting the target and whose level is no higher than your Proficiency Bonus.',ov:'Feed grants Temporary Hit Points equal to twice your Constitution modifier.'},
+ 'Countless Eyes':{slot:'Head',text:'You have Blindsight with a range of 15 feet, and attack rolls against you can’t gain Advantage from the attacker being Invisible or hidden.',ov:'You also have Truesight with a range of 30 feet.'},
+ 'Spined Hide':{slot:'Hide',text:'When a creature within 5 feet of you hits you with a melee attack, it takes Piercing damage equal to your Constitution modifier plus 1d6 for each Instability you have.',ov:'The damage uses d8s instead of d6s.'},
+ 'Shifting Ooze':{slot:'Hide',text:'You can move through the spaces of hostile creatures, and you have Advantage on saving throws and ability checks to avoid or end the Grappled and Restrained conditions.',ov:'Once per round, when an attack hits you, your body parts around the blow and you take no damage from it.'}
+};
+
+const GADGETS={
+ 'Flash Bulb':{active:true,txt:['Choose a 10-foot Cube within 30 feet. Each creature in it makes a Constitution saving throw or has the Blinded condition until the end of its next turn.','A creature that fails also has the Deafened condition for the same duration.','The Cube becomes 20 feet.'],save:'Constitution'},
+ 'Glue Grenade':{active:true,txt:['One creature you can see within 30 feet makes a Dexterity saving throw or its Speed becomes 0 until the end of its next turn.','Choose a 10-foot-radius Sphere instead. Each creature in it that fails has the Restrained condition until the end of its next turn.','The Sphere becomes 20 feet, and the Restrained condition lasts 1 minute. A Restrained creature can take an action to make a Strength (Athletics) check against your spell save DC, ending the condition on itself on a success.'],save:'Dexterity'},
+ 'Grapple Gun':{active:true,txt:['Fire at a surface within 30 feet and pull yourself to an unoccupied space next to it without provoking Opportunity Attacks. Alternatively, a Small or smaller creature within 30 feet makes a Strength saving throw or is pulled to an unoccupied space within 5 feet of you.','The range becomes 60 feet, and you can pull a Medium or smaller creature.','You can pull a Large or smaller creature, and a creature you pull has the Prone condition.'],save:'Strength'},
+ 'Magnet Coil':{active:true,txt:['One creature within 30 feet holding a metal weapon or object makes a Strength saving throw or drops it. The item flies to your free hand or lands in your space.','You can instead target a creature wearing metal armor. On a failed save, it is pulled up to 15 feet toward you.','The coil affects each creature of your choice in a 15-foot Emanation originating from you.'],save:'Strength'},
+ 'Pocket Deflector':{active:true,reaction:true,txt:['When you or a creature within 5 feet of you is hit by an attack roll, you can take a Reaction and expend 1 Scrap to add your Intelligence modifier to the target’s AC against that attack, potentially causing it to miss.','If the attack still hits, the target has Resistance to its damage.','If the attack misses, the attacker takes 2d10 Lightning damage.'],mark3dmg:'2d10'},
+ 'Pocket Radio':{active:false,txt:['The radio comes with a paired earpiece. The carrier gains a +3 bonus to Passive Perception, and the carrier and the earpiece’s wearer can speak to each other within 1 mile.','The carrier has Tremorsense with a range of 15 feet.','The carrier has Blindsight with a range of 15 feet, and its Tremorsense increases to 30 feet.']},
+ 'Smoke Pellet':{active:true,txt:['A 15-foot-radius Sphere centered on a point within 30 feet is Heavily Obscured until the end of your next turn.','The pellet’s thrower can see through the smoke normally.','The smoke lasts 1 minute, and you can move the Sphere up to 10 feet as a Bonus Action.']},
+ 'Spark Knuckles':{active:false,knuckles:true,txt:['The wearer’s Unarmed Strikes can use Intelligence for attack and damage rolls and deal 1d8 plus the Intelligence modifier Lightning damage. When the wearer takes the Magic action to cast a cantrip, it can make one Unarmed Strike with the knuckles as a Bonus Action.','Once per turn, a hit deals an extra 1d6 Lightning damage.','A creature hit can’t take Reactions until the start of its next turn.']},
+ 'Spider Pick':{active:false,txt:['A clockwork spider scuttles where you point it. You can use Thieves’ Tools through it at a target within 30 feet.','The spider can also find and disarm traps within 30 feet.','You can use it as a Bonus Action, and you have Advantage on checks you make through it.']},
+ 'Spring Boots':{active:false,txt:['The wearer’s Speed increases by 10 feet, its jump distance triples, and it takes no damage from falling 30 feet or less.','The wearer’s jumps don’t provoke Opportunity Attacks.','When the wearer lands within 5 feet of a creature after jumping at least 10 feet, it can expend 1 Scrap (no action required). That creature makes a Dexterity saving throw or takes 2d10 Bludgeoning damage and has the Prone condition.']},
+ 'Sticky Tracker':{active:true,tracker:true,txt:['Make a ranged spell attack against a creature within 30 feet. On a hit, the tracker sticks to it for 1 hour, until you remove it, or until a creature takes an action to pry it off. While it is stuck, you know the creature’s location if it is within 1 mile of you, and it gains no benefit from the Invisible condition against you. While the creature is within 60 feet of you, you can trigger the tracker on your turn (no action required), choosing one effect. Either effect removes the tracker. Strum: the creature takes 1d10 Lightning damage and can’t take Reactions until the start of its next turn. Ping: the next attack roll made against the creature before the end of your next turn has Advantage.','Strum deals 2d10 Lightning damage. Ping no longer removes the tracker, but you can trigger it only once per round.','One activation throws up to three trackers at different creatures, with a separate attack roll for each.']}
+};
+
+/* ---------- State ---------- */
+const KEY='lumora-sheet-v1';
+const blank=()=>({name:'',cls:'Barbarian',sub:'Path of the Twisted Shape',level:3,abil:{str:16,dex:14,con:15,int:8,wis:12,cha:10},saves:{},skills:{},exp:{},hp:{max:30,cur:30,temp:0},ac:14,speed:30,
+  attacks:[{name:'Greataxe',abil:'str',prof:true,dmg:'1d12',type:'Slashing',bonus:0}],notes:'',
+  barb:{rage:false,rageUsed:0},ts:{inst:0,muts:{Arms:'',Head:'',Hide:''},horror:false},
+  sc:{scrapUsed:0,known:['Flash Bulb','Glue Grenade','Pocket Deflector','Spark Knuckles'],belt:[]},log:[]});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||blank()}catch(e){S=blank()}
+S=Object.assign(blank(),S);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- Helpers ---------- */
+const $=s=>document.querySelector(s);
+const mod=a=>Math.floor((S.abil[a]-10)/2);
+const sg=n=>(n>=0?'+':'')+n;
+const pb=()=>Math.ceil(S.level/4)+1;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tab='main';
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+
+/* ---------- Dice ---------- */
+function rollExpr(expr){
+  const terms=String(expr).replace(/\s+/g,'').match(/[+-]?[^+-]+/g)||[];
+  let total=0;const parts=[];
+  for(const t of terms){
+    const sign=t[0]==='-'?-1:1;const body=t.replace(/^[+-]/,'');
+    const m=body.match(/^(\d*)d(\d+)$/i);
+    if(m){const n=+(m[1]||1),d=+m[2];const rs=[];for(let i=0;i<n;i++)rs.push(1+Math.floor(Math.random()*d));const s=rs.reduce((a,b)=>a+b,0)*sign;total+=s;parts.push((sign<0?'-':'')+`[${rs.join(',')}]`);}
+    else if(/^\d+$/.test(body)){total+=sign*+body;parts.push((sign<0?'-':'+')+body);}
+  }
+  return {total,detail:parts.join(' ')};
+}
+function d20(bonus,label,extra=''){
+  const mode=$('#rollmode').value;
+  const a=1+Math.floor(Math.random()*20),b=1+Math.floor(Math.random()*20);
+  let k=a,det=`d20 [${a}]`;
+  if(mode==='adv'){k=Math.max(a,b);det=`2d20kh [${a},${b}]`}
+  if(mode==='dis'){k=Math.min(a,b);det=`2d20kl [${a},${b}]`}
+  const tot=k+bonus;
+  const crit=k===20?' — natural 20!':k===1?' — natural 1':'';
+  emit({label,total:tot,detail:`${det} ${sg(bonus)}${crit}${extra?' · '+extra:''}`});
+  return k;
+}
+function dmg(expr,label,note=''){const r=rollExpr(expr);emit({label,total:r.total,detail:`${expr} → ${r.detail}${note?' · '+note:''}`});return r.total}
+function say(label,detail){emit({label,total:'',detail})}
+function emit(r){
+  const msg={...r,who:S.name||'Unnamed',player:playerName,ts:Date.now()};
+  if(OBR&&obrReady){
+    OBR.broadcast.sendMessage(CH,msg,{destination:'ALL'}).catch(()=>addLog(msg,false));
+    OBR.notification.show(`${msg.who}: ${msg.label}${msg.total!==''?' = '+msg.total:''}`).catch(()=>{});
+  }else addLog(msg,false);
+  toast(`${r.label}${r.total!==''?': '+r.total:''}`);
+}
+function addLog(m,remote){S.log.unshift(m);S.log=S.log.slice(0,60);save();if(tab==='log')render()}
+
+/* ---------- Views ---------- */
+function vMain(){
+  const c=CLASSES[S.cls];
+  const abil=AB.map(a=>`<div class="abil"><b>${a.toUpperCase()}</b><div class="mod" data-check="${a}">${sg(mod(a))}</div><input class="n" type="number" data-abil="${a}" value="${S.abil[a]}" aria-label="${ABN[a]} score"></div>`).join('');
+  const saves=AB.map(a=>{const p=S.saves[a]??c.saves.includes(a);const b=mod(a)+(p?pb():0);return `<div class="li"><input type="checkbox" class="chk" data-save="${a}" ${p?'checked':''} aria-label="${ABN[a]} save proficiency"><span class="nm">${ABN[a]}</span><span class="bn">${sg(b)}</span><button class="btn sm" data-rsave="${a}">Roll</button></div>`}).join('');
+  const skills=SK.map(([n,a])=>{const p=!!S.skills[n],e=!!S.exp[n];const b=mod(a)+(e?2*pb():p?pb():0);return `<div class="li"><input type="checkbox" class="chk" data-skill="${n}" ${p?'checked':''} aria-label="${n} proficiency"><input type="checkbox" class="chk" data-exp="${n}" ${e?'checked':''} title="Expertise" aria-label="${n} expertise"><span class="nm">${n} <span class="muted">${a.toUpperCase()}</span></span><span class="bn">${sg(b)}</span><button class="btn sm" data-rskill="${n}">Roll</button></div>`}).join('');
+  const subs=(SUBCLASSES[S.cls]||[]);
+  return `
+  <section class="card"><h3>Character</h3>
+    <div class="grid g3">
+      <label class="f">Class<select id="cls">${Object.keys(CLASSES).map(k=>`<option ${k===S.cls?'selected':''}>${k}</option>`).join('')}</select></label>
+      <label class="f">Subclass<select id="sub"><option value="">—</option>${subs.map(k=>`<option ${k===S.sub?'selected':''}>${esc(k)}</option>`).join('')}</select></label>
+      <label class="f">Level<input class="n" type="number" min="1" max="20" id="level" value="${S.level}"></label>
+    </div>
+    ${subs.length?'':'<p class="muted">Lumora automation for this class is coming later. The core sheet still works.</p>'}
+  </section>
+  <section class="card"><h3>Abilities <span class="muted">tap a modifier to roll a check</span></h3><div class="grid g6">${abil}</div></section>
+  <section class="card"><h3>Combat</h3>
+    <div class="grid g3">
+      <div class="stat"><b>AC</b><input class="n" type="number" id="ac" value="${S.ac}" aria-label="Armor Class"></div>
+      <div class="stat"><b>Initiative</b><span>${sg(mod('dex'))}</span><div><button class="btn sm" id="rinit">Roll</button></div></div>
+      <div class="stat"><b>Prof. Bonus</b><span>${sg(pb())}</span></div>
+      <div class="stat"><b>HP</b><input class="n" type="number" id="hpcur" value="${S.hp.cur}" aria-label="Current HP"></div>
+      <div class="stat"><b>Max HP</b><input class="n" type="number" id="hpmax" value="${S.hp.max}" aria-label="Max HP"></div>
+      <div class="stat"><b>Temp HP</b><input class="n" type="number" id="hptemp" value="${S.hp.temp}" aria-label="Temporary HP"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><input class="n" type="number" id="hpamt" placeholder="Amount" style="width:90px" aria-label="Damage or healing amount"><button class="btn red" id="hit">Take damage</button><button class="btn" id="heal">Heal</button><span class="muted">Hit Die d${c.hd} · Speed <input class="n" type="number" id="speed" value="${S.speed}" style="width:56px" aria-label="Speed"> ft</span></div>
+  </section>
+  <section class="card"><h3>Saving Throws</h3><div class="list">${saves}</div></section>
+  <section class="card"><h3>Skills <span class="muted">1st box: proficient · 2nd: expertise</span></h3><div class="list">${skills}</div></section>
+  <section class="card"><h3>Notes</h3><textarea id="notes" aria-label="Notes">${esc(S.notes)}</textarea></section>`;
+}
+
+function vAtt(){
+  const rows=S.attacks.map((a,i)=>{const hit=mod(a.abil)+(a.prof?pb():0)+(+a.bonus||0);return `<div class="feat on"><h4><input class="t" data-an="${i}" value="${esc(a.name)}" aria-label="Attack name"><button class="btn sm red" data-adel="${i}" aria-label="Remove attack">✕</button></h4>
+  <div class="grid g3">
+   <label class="f">Ability<select data-aab="${i}">${AB.map(x=>`<option ${x===a.abil?'selected':''} value="${x}">${x.toUpperCase()}</option>`).join('')}</select></label>
+   <label class="f">Damage dice<input class="t" data-adm="${i}" value="${esc(a.dmg)}"></label>
+   <label class="f">Type<input class="t" data-aty="${i}" value="${esc(a.type)}"></label>
+   <label class="f">Proficient<select data-apr="${i}"><option value="1" ${a.prof?'selected':''}>Yes</option><option value="0" ${a.prof?'':'selected'}>No</option></select></label>
+   <label class="f">Magic bonus<input class="n" type="number" data-abo="${i}" value="${+a.bonus||0}"></label>
+   <div class="row" style="align-items:end"><button class="btn gold" data-ahit="${i}">Hit ${sg(hit)}</button><button class="btn" data-admg="${i}">Dmg</button></div>
+  </div></div>`}).join('');
+  return `<section class="card"><h3>Attacks <button class="btn sm" id="addatk">+ Add</button></h3><div class="grid">${rows||'<p class="muted">No attacks yet.</p>'}</div>
+  <p class="muted">Damage adds the ability modifier. Rage damage and Lumora bonuses are added from the Subclass tab.</p></section>`;
+}
+
+function vLog(){
+  return `<section class="card"><h3>Roll log <button class="btn sm" id="clrlog">Clear</button></h3>
+  <p class="muted">${OBR&&obrReady?'Connected to Owlbear: rolls are shared with everyone in the room.':'Not inside Owlbear: rolls stay on this device.'}</p>
+  <div id="log">${S.log.map(m=>`<div class="roll"><div class="who">${esc(m.who)}${m.player?' ('+esc(m.player)+')':''} · ${new Date(m.ts).toLocaleTimeString()}</div><b>${esc(m.label)}${m.total!==''?': '+esc(m.total):''}</b><div class="muted">${esc(m.detail)}</div></div>`).join('')||'<p class="muted">No rolls yet.</p>'}</div></section>`;
+}
+
+function vData(){
+  return `<section class="card"><h3>Backup</h3>
+  <p class="muted">Your character is saved in this browser. Export a backup before switching devices or clearing browser data.</p>
+  <div class="row"><button class="btn gold" id="exp">Export JSON</button><button class="btn" id="copyjson">Copy JSON</button><label class="btn">Import JSON<input type="file" id="imp" accept="application/json" class="hide"></label><button class="btn red" id="reset">New character</button></div></section>
+  <section class="card"><h3>About</h3><p class="muted">Lumora Sheet 0.1 · Every Day Heroes: Lumora homebrew. Lumora automation in this version: Path of the Twisted Shape (Barbarian) and Scrapper (Artificer).</p></section>`;
+}
+
+/* ----- Twisted Shape ----- */
+function tsMax(){return S.level>=10?5:3}
+function tsSlots(){return S.level>=10?3:S.level>=6?2:1}
+function rageUses(){const L=S.level;return L>=17?6:L>=12?5:L>=6?4:L>=3?3:2}
+function rageDmg(){return S.level>=16?4:S.level>=9?3:2}
+function vTwisted(){
+  const t=S.ts,max=tsMax(),ov=t.inst>=3,dc=8+pb()+mod('con');
+  const pips=Array.from({length:max},(_,i)=>`<span class="pip red ${i<t.inst?'full':''}" data-inst="${i+1}" role="button" aria-label="Set Instability to ${i+1}"></span>`).join('');
+  const active=Object.values(t.muts).filter(Boolean);
+  const slotSel=['Arms','Head','Hide'].map(sl=>`<label class="f">${sl}<select data-mut="${sl}"><option value="">—</option>${Object.entries(MUT).filter(([,m])=>m.slot===sl).map(([n])=>`<option ${t.muts[sl]===n?'selected':''}>${n}</option>`).join('')}</select></label>`).join('');
+  const cards=Object.entries(MUT).filter(([n])=>active.includes(n)||t.horror).map(([n,m])=>`<div class="feat on"><h4>${n}<span class="tag">${m.slot}</span></h4><p>${esc(m.text)}</p>${m.ov?`<p class="${ov?'ov':'muted'}"><b>Overload${ov?' (active)':''}:</b> ${esc(m.ov)}</p>`:''}${actFor(n,m,ov)}</div>`).join('');
+  const usedSlots=active.length, tooMany=!t.horror&&usedSlots>tsSlots();
+  return `
+  <section class="card"><h3>Rage <span class="tag ${S.barb.rage?'on':''}">${S.barb.rage?'Raging':'Not raging'}</span></h3>
+    <div class="row"><span>Uses</span>${Array.from({length:rageUses()},(_,i)=>`<span class="pip ${i<rageUses()-S.barb.rageUsed?'full':''}"></span>`).join('')}<span class="muted">Rage damage +${rageDmg()}</span></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn gold" id="rageOn" ${S.barb.rage||S.barb.rageUsed>=rageUses()?'disabled':''}>Activate Rage</button>
+      <button class="btn" id="rageOff" ${S.barb.rage?'':'disabled'}>End Rage</button>
+      ${S.level>=14?`<label class="row muted"><input type="checkbox" class="chk" id="horror" ${t.horror?'checked':''}> Horror Unbound</label>`:''}
+    </div>
+    <p class="muted">Activating Rage gives 1 Instability per mutation you have chosen (capped at your maximum). Pick mutations below first.</p>
+  </section>
+  <section class="card"><h3>Instability <span class="tag ${ov?'warn':''}">${ov?'Overload':'Stable'}</span></h3>
+    <div class="row">${pips}<span class="muted">${t.inst}/${max}</span></div>
+    ${S.level>=6&&ov?`<div class="alert" style="margin-top:8px"><b>Fracture pending.</b> At the start of your next turn you burst for ${t.inst}d10 Necrotic (DC ${dc} Dexterity, half on success), hitting allies too.</div>`:''}
+    <div class="row" style="margin-top:8px">
+      ${S.level>=6?`<button class="btn gold" id="sot">Start of my turn</button><button class="btn" id="reshape" ${S.barb.rage?'':'disabled'}>Reshape (+1)</button><button class="btn" id="unstable" ${t.inst?'':'disabled'}>Unstable Strikes ${t.inst}d6</button>`:''}
+      <button class="btn sm" id="instReset">Set to 0</button>
+    </div>
+    <p class="muted">Subclass save DC ${dc}. ${S.level>=6?'“Start of my turn” checks Fracture automatically.':'Fracture unlocks at level 6.'}</p>
+  </section>
+  <section class="card"><h3>Mutations <span class="muted">${t.horror?'all mutations':usedSlots+'/'+tsSlots()+' slots'}</span></h3>
+    <div class="grid g3">${slotSel}</div>
+    ${tooMany?`<p class="alert">You can have only ${tsSlots()} mutation${tsSlots()>1?'s':''} at your level.</p>`:''}
+    <div class="grid" style="margin-top:8px">${cards||'<p class="muted">No mutation chosen.</p>'}</div>
+  </section>`;
+}
+function actFor(n,m,ov){
+  const str=mod('str'),con=mod('con');
+  if(m.arm)return `<div class="row"><button class="btn gold" data-arm="${n}">Follow-up attack ${sg(str+pb())}</button><button class="btn" data-armd="${n}">Damage ${m.arm.die}${sg(str)}</button></div><p class="muted">Once per turn, after you hit with another weapon. Separate attack roll, no action.</p>`;
+  if(n==='Devouring Maw')return `<div class="row"><button class="btn gold" data-maw="hit">Maw ${sg(str+pb())}</button><button class="btn" data-maw="dmg">1d8${sg(str)} Necrotic</button><button class="btn" data-maw="feed">Feed (+${ov?2*con:con} THP)</button><button class="btn" data-maw="devour">Devour (+1)</button></div>`;
+  if(n==='Spined Hide')return `<div class="row"><button class="btn" id="spines" ${S.ts.inst?'':'disabled'}>Spines ${con}+${S.ts.inst}d${ov?8:6}</button></div>`;
+  return '';
+}
+function gainInst(n,why){const t=S.ts,max=tsMax(),before=t.inst;t.inst=Math.min(max,t.inst+n);say(`Instability ${before} → ${t.inst}`,why+(t.inst===before&&n>0?' (already at maximum, no gain)':''))}
+
+/* ----- Scrapper ----- */
+function scKnownMax(){return S.level>=15?8:S.level>=9?6:S.level>=5?5:4}
+function scMark(){return S.level>=15?3:S.level>=9?2:1}
+function scScrap(){return Math.max(0,mod('int')+pb())}
+function scBelt(){return Math.min(Math.max(2,mod('int'))+(S.level>=5?2:0),S.sc.known.length)}
+function vScrapper(){
+  const c=S.sc,mk=scMark(),left=scScrap()-c.scrapUsed,dc=8+pb()+mod('int'),atk=pb()+mod('int');
+  c.known=c.known.filter(g=>GADGETS[g]).slice(0,scKnownMax());
+  c.belt=c.belt.filter(g=>c.known.includes(g)).slice(0,scBelt());
+  const pips=Array.from({length:scScrap()},(_,i)=>`<span class="pip ${i<left?'full':''}"></span>`).join('');
+  const known=Object.keys(GADGETS).map(g=>`<label class="li"><input type="checkbox" class="chk" data-known="${g}" ${c.known.includes(g)?'checked':''}><span class="nm">${g}</span><span class="tag">${GADGETS[g].active?'Active':'Passive'}</span></label>`).join('');
+  const belt=c.known.map(g=>`<label class="li"><input type="checkbox" class="chk" data-belt="${g}" ${c.belt.includes(g)?'checked':''}><span class="nm">${g}</span></label>`).join('');
+  const cards=c.belt.map(g=>{const G=GADGETS[g];const lines=G.txt.slice(0,mk).map((t,i)=>`<p>${i?`<b>Mark ${i===1?'II':'III'}:</b> `:''}${esc(t)}</p>`).join('');
+    let act='';
+    if(G.knuckles)act=`<button class="btn gold" data-kn="hit">Strike ${sg(atk)}</button><button class="btn" data-kn="dmg">1d8${sg(mod('int'))}${mk>=2?' +1d6':''} Lightning</button>`;
+    else if(G.tracker)act=`<button class="btn gold" data-use="${g}" ${left<1?'disabled':''}>Throw (1 Scrap) ${sg(atk)}</button><button class="btn" data-strum="1">Strum ${mk>=2?'2d10':'1d10'}</button>`;
+    else if(G.active)act=`<button class="btn gold" data-use="${g}" ${left<1?'disabled':''}>${G.reaction?'React':'Activate'} (1 Scrap)</button>${G.mark3dmg&&mk>=3?`<button class="btn" data-zap="1">Zap 2d10</button>`:''}`;
+    return `<div class="feat on"><h4>${g}<span class="tag">${G.active?(G.reaction?'Reaction':'Bonus Action'):'Passive'}</span></h4>${lines}<div class="row">${act}</div></div>`}).join('');
+  return `
+  <section class="card"><h3>Scrap <span class="muted">Mark ${['I','II','III'][mk-1]}</span></h3>
+    <div class="row">${pips}<span class="muted">${left}/${scScrap()}</span></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="srest">Short Rest (+${Math.max(0,mod('int'))})</button><button class="btn" id="lrest">Long Rest (full)</button></div>
+    <p class="muted">Spell save DC ${dc} · Spell attack ${sg(atk)}. ${S.level>=5?'Tinkerer’s Pocket: once per turn, activate one Active gadget without a Bonus Action (still costs Scrap).':''}</p>
+  </section>
+  <section class="card"><h3>Gadget Belt <span class="muted">${c.belt.length}/${scBelt()}</span></h3>
+    <div class="grid">${cards||'<p class="muted">Clip gadgets to your belt below.</p>'}</div>
+  </section>
+  <section class="card"><h3>Build belt (Long Rest)</h3><div class="list">${belt||'<p class="muted">Learn gadgets first.</p>'}</div>
+    ${S.sc.known.length<=scBelt()?'<p class="muted">Your belt can hold every gadget you know.</p>':''}</section>
+  <section class="card"><h3>Gadgets known <span class="muted">${c.known.length}/${scKnownMax()}</span></h3><div class="list">${known}</div></section>`;
+}
+
+function vSub(){
+  if(S.sub==='Path of the Twisted Shape'&&S.cls==='Barbarian')return vTwisted();
+  if(S.sub==='Scrapper'&&S.cls==='Artificer')return vScrapper();
+  return `<section class="card"><h3>Subclass</h3><p class="muted">Choose Barbarian → Path of the Twisted Shape, or Artificer → Scrapper, on the Sheet tab. More Lumora subclasses will be added.</p></section>`;
+}
+
+function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  $('#cname').value=S.name;
+  $('#view').innerHTML=({main:vMain,sub:vSub,att:vAtt,log:vLog,data:vData})[tab]();
+  save();
+}
+
+/* ---------- Events ---------- */
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){tab=b.dataset.tab;render()}});
+$('#cname').addEventListener('input',e=>{S.name=e.target.value;save()});
+const V=$('#view');
+V.addEventListener('change',e=>{
+  const t=e.target,d=t.dataset;
+  if(t.id==='cls'){S.cls=t.value;S.sub=(SUBCLASSES[S.cls]||[])[0]||'';S.saves={}}
+  else if(t.id==='sub')S.sub=t.value;
+  else if(t.id==='level')S.level=Math.min(20,Math.max(1,+t.value||1));
+  else if(d.abil)S.abil[d.abil]=+t.value||10;
+  else if(d.save)S.saves[d.save]=t.checked;
+  else if(d.skill)S.skills[d.skill]=t.checked;
+  else if(d.exp)S.exp[d.exp]=t.checked;
+  else if(t.id==='ac')S.ac=+t.value;
+  else if(t.id==='speed')S.speed=+t.value;
+  else if(t.id==='hpcur')S.hp.cur=+t.value;
+  else if(t.id==='hpmax')S.hp.max=+t.value;
+  else if(t.id==='hptemp')S.hp.temp=+t.value;
+  else if(t.id==='notes')S.notes=t.value;
+  else if(d.an)S.attacks[d.an].name=t.value;
+  else if(d.aab)S.attacks[d.aab].abil=t.value;
+  else if(d.adm)S.attacks[d.adm].dmg=t.value;
+  else if(d.aty)S.attacks[d.aty].type=t.value;
+  else if(d.apr)S.attacks[d.apr].prof=t.value==='1';
+  else if(d.abo)S.attacks[d.abo].bonus=+t.value||0;
+  else if(d.mut){S.ts.muts[d.mut]=t.value}
+  else if(t.id==='horror')S.ts.horror=t.checked;
+  else if(d.known){const k=S.sc.known;if(t.checked){if(k.length>=scKnownMax()){toast(`You know at most ${scKnownMax()} gadgets`);t.checked=false;return}k.push(d.known)}else S.sc.known=k.filter(x=>x!==d.known)}
+  else if(d.belt){const b=S.sc.belt;if(t.checked){if(b.length>=scBelt()){toast(`Your belt holds ${scBelt()} gadgets`);t.checked=false;return}b.push(d.belt)}else S.sc.belt=b.filter(x=>x!==d.belt)}
+  else if(t.id==='imp'){const f=t.files[0];if(!f)return;f.text().then(x=>{try{S=Object.assign(blank(),JSON.parse(x));toast('Character imported');render()}catch(er){toast('That file is not a Lumora character')}});return}
+  else return;
+  render();
+});
+V.addEventListener('click',e=>{
+  const b=e.target.closest('[data-check],[data-rsave],[data-rskill],button,[data-inst]');if(!b)return;const d=b.dataset;
+  if(d.check){d20(mod(d.check),`${ABN[d.check]} check`);return}
+  if(d.rsave){const p=S.saves[d.rsave]??CLASSES[S.cls].saves.includes(d.rsave);d20(mod(d.rsave)+(p?pb():0),`${ABN[d.rsave]} save`);return}
+  if(d.rskill){const [n,a]=SK.find(s=>s[0]===d.rskill);const bn=mod(a)+(S.exp[n]?2*pb():S.skills[n]?pb():0);d20(bn,`${n} check`);return}
+  if(d.inst){const v=+d.inst;S.ts.inst=S.ts.inst===v?v-1:v;render();return}
+  switch(b.id){
+    case 'rinit':d20(mod('dex'),'Initiative');return;
+    case 'hit':{let a=+$('#hpamt').value||0;const ab=Math.min(a,S.hp.temp);S.hp.temp-=ab;a-=ab;S.hp.cur=Math.max(0,S.hp.cur-a);break}
+    case 'heal':S.hp.cur=Math.min(S.hp.max,S.hp.cur+(+$('#hpamt').value||0));break;
+    case 'addatk':S.attacks.push({name:'New attack',abil:'str',prof:true,dmg:'1d6',type:'Bludgeoning',bonus:0});break;
+    case 'clrlog':S.log=[];break;
+    case 'exp':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=(S.name||'character').replace(/[^\w -]/g,'')+'.json';a.click();return}
+    case 'copyjson':navigator.clipboard.writeText(JSON.stringify(S)).then(()=>toast('Copied to clipboard'),()=>toast('Copy was blocked'));return;
+    case 'reset':S=blank();toast('New character');break;
+    case 'rageOn':{S.barb.rage=true;S.barb.rageUsed++;const n=S.ts.horror?Object.keys(MUT).length:Object.values(S.ts.muts).filter(Boolean).length;say('Rage!',`Resistance to Bludgeoning, Piercing, Slashing · +${rageDmg()} Strength damage`);if(S.sub==='Path of the Twisted Shape'&&n)gainInst(n,`${n} mutation${n>1?'s':''} on activating Rage`);break}
+    case 'rageOff':S.barb.rage=false;S.ts.inst=0;S.ts.horror=false;say('Rage ends','Instability resets to 0');break;
+    case 'reshape':gainInst(1,'Reshape');break;
+    case 'instReset':S.ts.inst=0;break;
+    case 'sot':{const t=S.ts;if(t.inst>=3){const lost=t.inst;t.inst=0;dmg(`${lost}d10`,'Fracture!',`DC ${8+pb()+mod('con')} Dexterity, half on success · everyone within 10 ft, allies too`)}else toast('No Fracture this turn');break}
+    case 'unstable':dmg(`${S.ts.inst}d6`,'Unstable Strikes','Necrotic, first creature you hit this turn');return;
+    case 'spines':dmg(`${S.ts.inst}d${S.ts.inst>=3?8:6}+${mod('con')}`,'Spined Hide','Piercing');return;
+    case 'srest':S.sc.scrapUsed=Math.max(0,S.sc.scrapUsed-Math.max(0,mod('int')));toast('Short Rest');break;
+    case 'lrest':S.sc.scrapUsed=0;S.barb.rageUsed=0;toast('Long Rest');break;
+  }
+  if(d.ahit!==undefined){const a=S.attacks[d.ahit];const k=d20(mod(a.abil)+(a.prof?pb():0)+(+a.bonus||0),`${a.name} attack`);return}
+  if(d.admg!==undefined){const a=S.attacks[d.admg];const m=mod(a.abil)+(+a.bonus||0);const rg=S.barb.rage&&a.abil==='str'?rageDmg():0;dmg(`${a.dmg}${sg(m+rg)}`,`${a.name} damage`,`${a.type}${rg?' · incl. Rage +'+rg:''}`);return}
+  if(d.adel!==undefined){S.attacks.splice(+d.adel,1);render();return}
+  if(d.arm){const m=MUT[d.arm];d20(mod('str')+pb(),`${d.arm} follow-up`,`reach ${m.arm.reach} ft · mastery ${m.arm.mastery}`);return}
+  if(d.armd){const m=MUT[d.armd];const rg=S.barb.rage?rageDmg():0;dmg(`${m.arm.die}${sg(mod('str')+rg)}`,`${d.armd} damage`,m.arm.type+(rg?' · incl. Rage':''));return}
+  if(d.maw){const con=mod('con'),ov=S.ts.inst>=3;
+    if(d.maw==='hit'){d20(mod('str')+pb(),'Devouring Maw');return}
+    if(d.maw==='dmg'){dmg(`1d8${sg(mod('str')+(S.barb.rage?rageDmg():0))}`,'Devouring Maw damage','Necrotic');return}
+    if(d.maw==='feed'){const g=ov?2*con:con;S.hp.temp=Math.max(S.hp.temp,g);say('Feed',`${g} Temporary Hit Points${ov?' (Overload)':''}`)}
+    if(d.maw==='devour'){gainInst(1,'Devour: end one spell of level ≤ '+pb())}}
+  if(d.use){const G=GADGETS[d.use],left=scScrap()-S.sc.scrapUsed;if(left<1){toast('No Scrap left');return}S.sc.scrapUsed++;
+    if(G.tracker)d20(pb()+mod('int'),'Sticky Tracker','ranged spell attack · 1 Scrap');
+    else say(d.use,`${G.save?`DC ${8+pb()+mod('int')} ${G.save} save · `:''}1 Scrap spent`)}
+  if(d.kn==='hit'){d20(pb()+mod('int'),'Spark Knuckles');return}
+  if(d.kn==='dmg'){dmg(`1d8${sg(mod('int'))}${scMark()>=2?'+1d6':''}`,'Spark Knuckles damage','Lightning'+(scMark()>=3?' · target can’t take Reactions':''));return}
+  if(d.strum){dmg(scMark()>=2?'2d10':'1d10','Tracker: Strum','Lightning · no Reactions until its next turn');return}
+  if(d.zap){dmg('2d10','Pocket Deflector zap','Lightning');return}
+  render();
+});
+render();
+</script>
+</body>
+</html>
